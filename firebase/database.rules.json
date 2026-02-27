@@ -1,0 +1,25 @@
+{
+    "rules": {
+        /* 
+      Only allow read/write if the user is authenticated 
+      AND their UID matches the specified admin UID.
+      You MUST replace 'YOUR_ADMIN_UID_HERE' with your actual Firebase User UID
+      found in the Firebase Console -> Authentication -> Users.
+    */
+        ".read": "auth != null && auth.uid === 'YOUR_ADMIN_UID_HERE'",
+        ".write": "auth != null && auth.uid === 'YOUR_ADMIN_UID_HERE'",
+        "latest": {
+            // The latest real-time data node doesn't need specific indices yet, 
+            // as we fetch the whole object.
+        },
+        "logs": {
+            /* 
+        Index the logs by timestamp so we can query and order them
+        on our webapp's log page efficiently.
+      */
+            ".indexOn": [
+                "timestamp"
+            ]
+        }
+    }
+}
