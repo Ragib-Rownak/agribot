@@ -34,7 +34,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return (
         <AuthContext.Provider value={value}>
             {loading ? (
-                <div className="w-full h-screen flex items-center justify-center bg-agri-dark">
+                <div className="w-full h-screen flex items-center justify-center bg-agri-light">
                     <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-agri-primary"></div>
                 </div>
             ) : (
