@@ -203,30 +203,30 @@ export const Dashboard: React.FC = () => {
                                     ) : '--'}
                                 </span>
                             </div>
-                            <div className={`col-span-2 p-4 rounded-xl bg-emerald-50/80 border border-emerald-200/80 grid grid-cols-2 gap-4 text-sm text-center ${!weather ? 'opacity-50' : ''}`}>
-                                <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-white/50 border border-emerald-100/50">
-                                    <span className="text-emerald-700 font-medium mb-1">CO</span>
-                                    <span className="text-emerald-900 font-bold text-lg">{weather ? Math.round(weather.aqi_co * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
+                            <div className={`col-span-2 p-3 rounded-xl bg-emerald-50/80 border border-emerald-200/80 grid grid-cols-2 gap-x-6 gap-y-3 text-sm ${!weather ? 'opacity-50' : ''}`}>
+                                <div className="flex justify-between items-center border-b border-emerald-100/80 pb-1">
+                                    <span className="text-emerald-700 font-medium">CO:</span>
+                                    <span className="text-emerald-800 font-bold text-base">{weather ? Math.round(weather.aqi_co * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
                                 </div>
-                                <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-white/50 border border-emerald-100/50">
-                                    <span className="text-emerald-700 font-medium mb-1">NO₂</span>
-                                    <span className="text-emerald-900 font-bold text-lg">{weather ? Math.round(weather.aqi_no2 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
+                                <div className="flex justify-between items-center border-b border-emerald-100/80 pb-1">
+                                    <span className="text-emerald-700 font-medium">NO₂:</span>
+                                    <span className="text-emerald-800 font-bold text-base">{weather ? Math.round(weather.aqi_no2 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
                                 </div>
-                                <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-white/50 border border-emerald-100/50">
-                                    <span className="text-emerald-700 font-medium mb-1">O₃</span>
-                                    <span className="text-emerald-900 font-bold text-lg">{weather ? Math.round(weather.aqi_o3 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
+                                <div className="flex justify-between items-center border-b border-emerald-100/80 pb-1">
+                                    <span className="text-emerald-700 font-medium">O₃:</span>
+                                    <span className="text-emerald-800 font-bold text-base">{weather ? Math.round(weather.aqi_o3 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
                                 </div>
-                                <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-white/50 border border-emerald-100/50">
-                                    <span className="text-emerald-700 font-medium mb-1">SO₂</span>
-                                    <span className="text-emerald-900 font-bold text-lg">{weather ? Math.round(weather.aqi_so2 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
+                                <div className="flex justify-between items-center border-b border-emerald-100/80 pb-1">
+                                    <span className="text-emerald-700 font-medium">SO₂:</span>
+                                    <span className="text-emerald-800 font-bold text-base">{weather ? Math.round(weather.aqi_so2 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
                                 </div>
-                                <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-white/50 border border-emerald-100/50">
-                                    <span className="text-emerald-700 font-medium mb-1">PM2.5</span>
-                                    <span className="text-emerald-900 font-bold text-lg">{weather ? Math.round(weather.aqi_pm25 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
+                                <div className="flex justify-between items-center pt-1">
+                                    <span className="text-emerald-700 font-medium">PM2.5:</span>
+                                    <span className="text-emerald-800 font-bold text-base">{weather ? Math.round(weather.aqi_pm25 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
                                 </div>
-                                <div className="flex flex-col items-center justify-center p-2 rounded-lg bg-white/50 border border-emerald-100/50">
-                                    <span className="text-emerald-700 font-medium mb-1">PM10</span>
-                                    <span className="text-emerald-900 font-bold text-lg">{weather ? Math.round(weather.aqi_pm10 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
+                                <div className="flex justify-between items-center pt-1">
+                                    <span className="text-emerald-700 font-medium">PM10:</span>
+                                    <span className="text-emerald-800 font-bold text-base">{weather ? Math.round(weather.aqi_pm10 * 10) / 10 : '--'} <span className="text-xs font-normal text-emerald-600">μg/m³</span></span>
                                 </div>
                             </div>
                         </div>
@@ -237,7 +237,7 @@ export const Dashboard: React.FC = () => {
                 <div className="lg:col-span-2 flex flex-col h-full">
                     <div className="glass-panel p-6 flex-grow flex flex-col">
                         <div className="flex justify-between items-center mb-4">
-                            <h3 className="text-lg font-bold flex items-center gap-2"><BiCameraMovie className="text-purple-400" /> ESP32-CAM Feed</h3>
+                            <h3 className="text-lg font-bold flex items-center gap-2"><BiCameraMovie className="text-purple-400" /> Live Camera Feed</h3>
                             <div className="flex items-center gap-2">
                                 <span className="relative flex h-3 w-3">
                                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
