@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { database } from '../firebase';
 import { ref as dbRef, onValue as dbOnValue, set } from 'firebase/database';
-import { BiDroplet, BiSun, BiCloudRain, BiTachometer, BiCameraMovie, BiCheckCircle, BiXCircle } from 'react-icons/bi';
+import { BiDroplet, BiSun, BiCloudRain, BiTachometer, BiCameraMovie, BiCheckCircle, BiXCircle, BiEdit, BiWifiOff } from 'react-icons/bi';
 import { WiHumidity } from 'react-icons/wi';
 
 interface SensorData {
     temperature: number;
     humidity: number;
-    soil_moisture: number;
+    soil_moisture?: number;
+    ph_level?: number;
     last_updated: number;
 }
 
@@ -32,6 +33,8 @@ interface WeatherData {
 export const Dashboard: React.FC = () => {
     const [sensors, setSensors] = useState<SensorData | null>(null);
     const [weather, setWeather] = useState<WeatherData | null>(null);
+    const [camIP, setCamIP] = useState<string>(() => localStorage.getItem('agribot_cam_ip') || 'agricam.local');
+    const [isEditingIP, setIsEditingIP] = useState<boolean>(!localStorage.getItem('agribot_cam_ip'));
 
     useEffect(() => {
         const latestRef = dbRef(database, 'latest');
@@ -96,7 +99,7 @@ export const Dashboard: React.FC = () => {
         return () => clearInterval(weatherInterval);
     }, []);
 
-    const needsIrrigation = sensors ? (sensors.soil_moisture < 300 && weather && !weather.will_it_rain) : false;
+    const needsIrrigation = sensors && sensors.soil_moisture !== undefined ? (sensors.soil_moisture < 300 && weather && !weather.will_it_rain) : false;
 
     return (
         <div className="w-full flex flex-col gap-6 animate-fade-in">
@@ -140,7 +143,14 @@ export const Dashboard: React.FC = () => {
                                     <span className="p-2 bg-emerald-500/20 text-emerald-400 rounded-lg"><BiDroplet /></span>
                                     Soil Moisture
                                 </div>
-                                <span className="font-bold text-lg">{sensors ? sensors.soil_moisture : '--'}</span>
+                                <span className="font-bold text-lg">{sensors && sensors.soil_moisture !== undefined ? sensors.soil_moisture : 'Pending...'}</span>
+                            </div>
+                            <div className="flex justify-between items-center p-3 rounded-xl bg-emerald-50/80 border border-emerald-200/80">
+                                <div className="flex items-center gap-3 text-emerald-800">
+                                    <span className="p-2 bg-purple-500/20 text-purple-600 rounded-lg font-bold">pH</span>
+                                    Soil pH Level
+                                </div>
+                                <span className="font-bold text-lg">{sensors && sensors.ph_level !== undefined ? sensors.ph_level : 'Pending...'}</span>
                             </div>
                         </div>
                         {/* Simple Progress Bar for Soil Moisture (assuming max ~1024 for analog read) */}
@@ -152,7 +162,7 @@ export const Dashboard: React.FC = () => {
                             <div className="w-full bg-slate-800 rounded-full h-2 overflow-hidden">
                                 <div
                                     className="bg-gradient-to-r from-amber-500 to-emerald-500 h-2 rounded-full transition-all duration-1000"
-                                    style={{ width: `${sensors ? Math.min(100, (sensors.soil_moisture / 1024) * 100) : 0}%` }}
+                                    style={{ width: `${sensors && sensors.soil_moisture !== undefined ? Math.min(100, (sensors.soil_moisture / 1024) * 100) : 0}%` }}
                                 ></div>
                             </div>
                         </div>
@@ -248,11 +258,69 @@ export const Dashboard: React.FC = () => {
                         </div>
 
                         <div className="w-full flex-grow bg-emerald-900 rounded-xl overflow-hidden border border-emerald-200/80 relative min-h-[300px] flex items-center justify-center group shadow-inner">
-                            {/* This will be an actual <img> tag pointing to the ESP32-CAM MJPEG stream later */}
-                            <div className="text-emerald-200/50 flex flex-col items-center group-hover:opacity-50 transition-opacity">
-                                <BiCameraMovie className="text-6xl mb-2 opacity-50" />
-                                <p>Waiting for esp32-cam stream...</p>
-                            </div>
+                            {camIP && !isEditingIP ? (
+                                <div className="relative w-full h-full">
+                                    <img 
+                                        src={`http://${camIP}:81/stream`} 
+                                        alt="ESP32-CAM Stream"
+                                        className="w-full h-full object-cover"
+                                        onError={() => {
+                                            console.error("Failed to load camera stream. Prompting for new IP.");
+                                            setIsEditingIP(true);
+                                        }}
+                                    />
+                                    {/* Hover overlay to edit the IP */}
+                                    <button 
+                                        onClick={() => setIsEditingIP(true)}
+                                        className="absolute top-4 right-4 bg-black/60 hover:bg-black/80 text-white p-2 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-2 backdrop-blur-md border border-white/20 text-sm"
+                                    >
+                                        <BiEdit /> Edit IP
+                                    </button>
+                                </div>
+                            ) : (
+                                <div className="text-emerald-200/50 flex flex-col items-center p-4 text-center z-10 relative">
+                                    {camIP ? <BiWifiOff className="text-6xl mb-2 opacity-80 text-rose-400" /> : <BiCameraMovie className="text-6xl mb-2 opacity-50" />}
+                                    <p className="mb-4 font-medium text-emerald-100">{camIP ? "Connection failed or IP changed" : "Waiting for camera stream..."}</p>
+                                    <p className="text-xs text-emerald-600/70 mb-2 max-w-[250px]">Check your Arduino Serial Monitor for the ESP32-CAM IP Address</p>
+                                    <div className="flex gap-2">
+                                        <input 
+                                            type="text" 
+                                            defaultValue={camIP}
+                                            placeholder="e.g. agricam.local or 192.168.x.x"
+                                            className="px-4 py-2 rounded-lg bg-black/40 border border-emerald-500/30 text-emerald-100 placeholder-emerald-800 outline-none focus:border-emerald-500 text-sm w-48 text-center placeholder:text-xs shadow-inner"
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    const val = (e.target as HTMLInputElement).value.trim();
+                                                    if(val) {
+                                                        setCamIP(val);
+                                                        localStorage.setItem('agribot_cam_ip', val);
+                                                        setIsEditingIP(false);
+                                                    }
+                                                }
+                                            }}
+                                        />
+                                        <button 
+                                            onClick={(e) => {
+                                                const input = e.currentTarget.previousElementSibling as HTMLInputElement;
+                                                const val = input.value.trim();
+                                                if(val) {
+                                                    setCamIP(val);
+                                                    localStorage.setItem('agribot_cam_ip', val);
+                                                    setIsEditingIP(false);
+                                                }
+                                            }}
+                                            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-semibold transition-colors"
+                                        >
+                                            Connect
+                                        </button>
+                                    </div>
+                                    {camIP && (
+                                        <button onClick={() => setIsEditingIP(false)} className="mt-4 text-xs text-emerald-600 hover:text-emerald-400 underline">
+                                            Cancel
+                                        </button>
+                                    )}
+                                </div>
+                            )}
                             {/* Frame borders for premium look */}
                             <div className="absolute top-2 left-2 w-4 h-4 border-t-2 border-l-2 border-white/20"></div>
                             <div className="absolute top-2 right-2 w-4 h-4 border-t-2 border-r-2 border-white/20"></div>

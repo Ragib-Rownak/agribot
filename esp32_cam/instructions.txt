@@ -1,0 +1,36 @@
+# ESP32-CAM (AI Thinker) Firmware - Arduino IDE Setup
+
+This folder contains the dedicated firmware for the ESP32-CAM module to stream wide-angle MJPEG video directly to your Agribot Dashboard.
+
+## 1. Prepare Your Hardware (Flashing)
+Because the standard AI Thinker ESP32-CAM board **does not** have a built-in USB port, you must use an FTDI Programmer (USB-to-Serial adapter) to flash the code:
+
+1.  Connect **5V** on FTDI to **5V** on ESP32-CAM (or 3.3V if your FTDI is strict 3.3V, but the CAM needs a lot of power so 5V is preferred).
+2.  Connect **GND** on FTDI to **GND** on ESP32-CAM.
+3.  Connect **TX** on FTDI to **U0R** (Receive) on ESP32-CAM.
+4.  Connect **RX** on FTDI to **U0T** (Transmit) on ESP32-CAM.
+5.  **CRITICAL FOR UPLOAD**: Connect **GPIO 0 to GND** with a jumper wire. This tells the ESP32-CAM to boot into "Download Mode".
+
+## 2. Configure Your Credentials
+Open `esp32_cam.ino` in the Arduino IDE and modify these lines near the top:
+```cpp
+const char* ssid = "YOUR_WIFI_SSID";
+const char* password = "YOUR_WIFI_PASSWORD";
+```
+*Note: Make sure your ESP32-CAM and your Web Application are running on the exact same Wi-Fi network, as the video is streamed locally over port 81 for ultra-low latency.*
+
+## 3. Arduino IDE Setup
+1.  Open **Tools -> Board -> ESP32 Arduino** and select **"AI Thinker ESP32-CAM"**.
+2.  Select the **Port** your FTDI programmer is on.
+3.  **Library Requirement**: You do **NOT** need any extra libraries for this script! It only uses `WiFi.h` and the built-in `esp_camera.h` which are included with the ESP32 Board Package.
+
+## 4. Compile and Upload
+1.  Press the physical **RST (Reset)** button on the ESP32-CAM board (located on the bottom) so it enters Download Mode.
+2.  Click **Upload** in the Arduino IDE.
+3.  Wait for the upload to complete ("Hard resetting via RTS pin" or similar success message).
+
+## 5. View the Stream!
+1.  **REMOVE** the jumper wire connecting GPIO 0 to GND.
+2.  Press the **RST** button again to run your new code.
+3.  Open the **Serial Monitor** at **115200 baud** to see the IP Address it connects to.
+4.  Open your Agribot Dashboard web application—once we link that IP into the frontend code, your video will pop up automatically! Alternatively, just visit `http://<ESP_IP>:81/stream` in your browser.

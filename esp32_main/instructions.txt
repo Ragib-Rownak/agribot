@@ -1,0 +1,45 @@
+# Agribot ESP32 Firmware - Arduino IDE Setup
+
+Follow these exact steps to compile and flash this firmware to your main Agribot ESP32 using the standard Arduino IDE:
+
+## 1. Prepare Your Hardware
+- Ensure the ESP32 is unplugged during wiring.
+- Wire your DHT11, Soil Moisture Sensor, and the 2x L298N Motor Drivers according to the pins defined in `config.h`. 
+- **Important**: The ESP32 provides 3.3V logic. The L298N usually requires a 5V+ logic supply for motors, and you should power the motors from a separate battery pack (like 2x 18650s or a 12V supply), NOT directly from the ESP32's 5V pin, to prevent brownouts. Connect the ground of the battery pack to the ground of the ESP32 and the ground of the L298N drivers.
+
+## 2. Setup Arduino IDE
+If you don't already have the ESP32 board manager installed in the Arduino IDE:
+1. Open Arduino IDE. Let's use version 2.x if possible.
+2. Go to **File -> Preferences**.
+3. In "Additional Boards Manager URLs", add: `https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json`
+4. Go to **Tools -> Board -> Boards Manager...**, search for `esp32` by Espressif Systems and click Install.
+
+## 3. Install Required Libraries
+Open the Library Manager (**Sketch -> Include Library -> Manage Libraries...**) and install exactly these libraries:
+
+1. **Firebase Arduino Client Library for ESP8266 and ESP32** by Mobizt
+2. **WebSockets** by Markus Sattler
+3. **DHT sensor library** by Adafruit (also prompts to install *Adafruit Unified Sensor*, click "Install All")
+4. **ArduinoJson** by Benoit Blanchon (Used underneath by Firebase library)
+5. **ESP32Servo** by Kevin Harrington (Required to use servo motors safely on ESP32 without timer conflicts)
+
+## 4. Configure Your Credentials
+1. Open the `esp32_main.ino` file in the Arduino IDE. It should automatically open `config.h` in a tab next to it.
+2. Open `config.h`.
+3. Replace all the placeholder `"YOUR_..."` values with your actual network and Firebase details:
+   - `WIFI_SSID` & `WIFI_PASSWORD` for your home network.
+   - `FIREBASE_API_KEY` (From Firebase Console -> Project Settings -> General -> Web API Key)
+   - `FIREBASE_DATABASE_URL` (From Firebase Console -> Realtime Database -> Link at the top, without trailing slash!)
+   - `FIREBASE_USER_EMAIL` & `FIREBASE_USER_PASSWORD` (The single account you created in Firebase Authentication).
+
+## 5. Compile and Upload
+1. Select your board from **Tools -> Board -> ESP32 Arduino -> DOIT ESP32 DEVKIT V1** (or whichever specific ESP32 board model you have).
+2. Plug your ESP32 into your computer via USB.
+3. Select the correct **Port** in the tools menu.
+4. Click **Upload** (the right arrow button).
+   *(Note: On some ESP32 boards, you may need to hold down the "BOOT" button on the physical board when the console says "Connecting..." to allow the flash to start).*
+
+## 6. Verify Operation
+1. Once uploaded, click the magnifying glass icon top right to open the **Serial Monitor**.
+2. Set the baud rate in the bottom right corner of the Serial Monitor to **115200**.
+3. You should see it connect to your WiFi, connect to Firebase, and start printing logs!

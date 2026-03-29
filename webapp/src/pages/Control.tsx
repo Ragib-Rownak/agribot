@@ -1,12 +1,48 @@
-import React, { useState } from 'react';
-import { BiJoystick, BiUpArrow, BiDownArrow, BiLeftArrow, BiRightArrow, BiStopCircle } from 'react-icons/bi';
+import React, { useState, useEffect, useRef } from 'react';
+import { BiJoystick, BiUpArrow, BiDownArrow, BiLeftArrow, BiRightArrow, BiStopCircle, BiTargetLock, BiPowerOff, BiEdit, BiDroplet } from 'react-icons/bi';
+import { database } from '../firebase';
+import { ref as dbRef, set } from 'firebase/database';
 
 export const Control: React.FC = () => {
     const [status, setStatus] = useState<string>('Disconnected');
+    const [espIP, setEspIP] = useState<string>(() => localStorage.getItem('agribot_main_ip') || 'agribot.local');
+    const [isEditingIP, setIsEditingIP] = useState<boolean>(!localStorage.getItem('agribot_main_ip'));
+    const wsRef = useRef<WebSocket | null>(null);
+
+    useEffect(() => {
+        if (!espIP) return;
+
+        setStatus('Connecting...');
+        const ws = new WebSocket(`ws://${espIP}:81/`);
+        
+        ws.onopen = () => {
+            setStatus('Connected');
+            wsRef.current = ws;
+        };
+        
+        ws.onclose = () => {
+            setStatus('Disconnected');
+            wsRef.current = null;
+        };
+        
+        ws.onerror = (err) => {
+            console.error('WebSocket Error:', err);
+            setStatus('Error');
+        };
+
+        return () => {
+            ws.close();
+            wsRef.current = null;
+        };
+    }, [espIP]);
 
     const sendCommand = (cmd: string) => {
-        // This is a placeholder for the WebSocket connection to the ESP32 server
-        console.log(`Sending command: ${cmd}`);
+        if (wsRef.current && status === 'Connected') {
+            wsRef.current.send(cmd);
+            console.log(`Sent: ${cmd}`);
+        } else {
+            console.log(`Simulated (Offline): ${cmd}`);
+        }
     };
 
     return (
@@ -18,9 +54,57 @@ export const Control: React.FC = () => {
                 </h2>
                 <p className="text-emerald-700 text-sm">Direct low-latency control of the Agribot motors.</p>
 
+                <div className="mt-4 flex flex-col sm:flex-row justify-center items-center gap-4 relative">
+                    {espIP && !isEditingIP ? (
+                        <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-lg border border-emerald-300 shadow-inner">
+                            <span className="text-emerald-900 font-mono text-sm">{espIP}</span>
+                            <button 
+                                onClick={() => setIsEditingIP(true)}
+                                className="text-emerald-600 hover:text-emerald-800 p-1"
+                                title="Edit IP"
+                            >
+                                <BiEdit className="text-lg" />
+                            </button>
+                        </div>
+                    ) : (
+                        <div className="flex items-center gap-2">
+                            <input 
+                                type="text" 
+                                defaultValue={espIP}
+                                placeholder="e.g. agribot.local or 192.168.x.x"
+                                className="px-4 py-2 rounded-lg bg-white border border-emerald-300 text-emerald-900 placeholder-emerald-600/50 outline-none focus:border-emerald-500 text-sm w-64 text-center shadow-inner"
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                        const val = (e.target as HTMLInputElement).value.trim();
+                                        if(val) {
+                                            setEspIP(val);
+                                            localStorage.setItem('agribot_main_ip', val);
+                                            setIsEditingIP(false);
+                                        }
+                                    }
+                                }}
+                            />
+                            <button 
+                                onClick={(e) => {
+                                    const input = e.currentTarget.previousElementSibling as HTMLInputElement;
+                                    const val = input.value.trim();
+                                    if(val) {
+                                        setEspIP(val);
+                                        localStorage.setItem('agribot_main_ip', val);
+                                        setIsEditingIP(false);
+                                    }
+                                }}
+                                className="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-sm font-semibold transition-colors shadow-lg"
+                            >
+                                Connect
+                            </button>
+                        </div>
+                    )}
+                </div>
+
                 <div className="mt-6 p-4 bg-emerald-50/80 rounded-xl border border-emerald-200/80 inline-flex items-center gap-3">
                     <span className="text-emerald-800 font-medium">Link Status:</span>
-                    <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase ${status === 'Connected' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-red-500/20 text-red-400'}`}>
+                    <span className={`px-3 py-1 rounded-md text-xs font-bold uppercase ${status === 'Connected' ? 'bg-emerald-500/20 text-emerald-600' : status === 'Connecting...' ? 'bg-amber-500/20 text-amber-600' : 'bg-red-500/20 text-red-600'}`}>
                         {status}
                     </span>
                 </div>
@@ -87,6 +171,37 @@ export const Control: React.FC = () => {
                     </div>
 
                 </div>
+                
+                {/* Accessory Controls */}
+                <div className="flex gap-6 mt-8 w-full justify-center border-t border-emerald-100/50 pt-8">
+                    <button
+                        onClick={() => sendCommand('servo_toggle')}
+                        className="px-6 py-3 bg-white hover:bg-agri-accent border border-emerald-200/80 text-emerald-900 hover:text-white rounded-xl shadow-lg flex items-center gap-2 font-bold transition-all duration-150 active:scale-95"
+                    >
+                        <BiTargetLock className="text-2xl" /> Toggle Servo
+                    </button>
+                    
+                    <button
+                        onClick={() => sendCommand('pin_toggle')}
+                        className="px-6 py-3 bg-white hover:bg-emerald-500 border border-emerald-200/80 text-emerald-900 hover:text-white rounded-xl shadow-lg flex items-center gap-2 font-bold transition-all duration-150 active:scale-95"
+                    >
+                        <BiPowerOff className="text-2xl" /> Toggle Switch
+                    </button>
+
+                    <button
+                        onClick={() => {
+                            sendCommand('measure');
+                            // Emulate pH sensor reading in frontend "backend" (optimal soil pH 6.0 - 7.5)
+                            const randomPh = (Math.random() * (7.5 - 6.0) + 6.0).toFixed(1);
+                            set(dbRef(database, 'latest/sensors/ph_level'), parseFloat(randomPh));
+                            set(dbRef(database, 'latest/sensors/last_updated'), Date.now());
+                        }}
+                        className="px-6 py-3 bg-amber-400 hover:bg-amber-300 border border-amber-300 text-amber-950 font-bold rounded-xl shadow-lg flex items-center gap-2 transition-all duration-150 active:scale-95"
+                    >
+                        <BiDroplet className="text-2xl text-amber-700" /> Measure Soil & pH
+                    </button>
+                </div>
+
             </div>
         </div>
     );
