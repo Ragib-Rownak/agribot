@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BiJoystick, BiUpArrow, BiDownArrow, BiLeftArrow, BiRightArrow, BiStopCircle, BiTargetLock, BiPowerOff, BiEdit, BiDroplet } from 'react-icons/bi';
+import { BiJoystick, BiUpArrow, BiDownArrow, BiLeftArrow, BiRightArrow, BiStopCircle, BiTargetLock, BiPowerOff, BiEdit, BiDroplet, BiSlider } from 'react-icons/bi';
 import { database } from '../firebase';
 import { ref as dbRef, set } from 'firebase/database';
 
@@ -7,6 +7,7 @@ export const Control: React.FC = () => {
     const [status, setStatus] = useState<string>('Disconnected');
     const [espIP, setEspIP] = useState<string>(() => localStorage.getItem('agribot_main_ip') || 'agribot.local');
     const [isEditingIP, setIsEditingIP] = useState<boolean>(!localStorage.getItem('agribot_main_ip'));
+    const [servoAngle, setServoAngle] = useState<number>(90);
     const wsRef = useRef<WebSocket | null>(null);
 
     useEffect(() => {
@@ -172,20 +173,73 @@ export const Control: React.FC = () => {
 
                 </div>
                 
+                <div className="w-full mt-6 bg-white p-6 rounded-xl border border-emerald-200 shadow-sm flex flex-col gap-4">
+                    <label className="text-emerald-800 font-bold flex items-center gap-2">
+                        <BiSlider className="text-xl" /> Camera Pan Angle
+                    </label>
+                    <div className="flex items-center gap-4">
+                        <span className="text-xs font-mono text-emerald-600 font-bold">L</span>
+                        <input 
+                            type="range" 
+                            min="0" max="180" 
+                            value={servoAngle}
+                            onChange={(e) => {
+                                const val = parseInt(e.target.value);
+                                setServoAngle(val);
+                                sendCommand(`servo:${val}`);
+                            }}
+                            className="flex-grow h-2 bg-emerald-100 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                        />
+                        <span className="text-xs font-mono text-emerald-600 font-bold">R</span>
+                        <button 
+                            onClick={() => {
+                                setServoAngle(90);
+                                sendCommand('servo:90');
+                            }}
+                            className="ml-2 px-3 py-1 bg-emerald-100 hover:bg-emerald-200 text-emerald-800 rounded-lg text-xs font-bold transition-colors shadow-sm active:scale-95"
+                        >
+                            Center
+                        </button>
+                    </div>
+                </div>
+                
                 {/* Accessory Controls */}
-                <div className="flex gap-6 mt-8 w-full justify-center border-t border-emerald-100/50 pt-8">
-                    <button
-                        onClick={() => sendCommand('servo_toggle')}
-                        className="px-6 py-3 bg-white hover:bg-agri-accent border border-emerald-200/80 text-emerald-900 hover:text-white rounded-xl shadow-lg flex items-center gap-2 font-bold transition-all duration-150 active:scale-95"
-                    >
-                        <BiTargetLock className="text-2xl" /> Toggle Servo
-                    </button>
+                <div className="flex flex-wrap gap-4 mt-8 w-full justify-center border-t border-emerald-100/50 pt-8">
+                    
+                    {/* Probe Controls */}
+                    <div className="flex flex-col gap-2">
+                        <button
+                            onMouseDown={() => sendCommand('probe_up')}
+                            onMouseUp={() => sendCommand('probe_stop')}
+                            onTouchStart={() => sendCommand('probe_up')}
+                            onTouchEnd={() => sendCommand('probe_stop')}
+                            className="px-6 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95 border border-slate-300 shadow-sm"
+                        >
+                            <BiUpArrow className="text-lg" /> Probe Up
+                        </button>
+                        <button
+                            onMouseDown={() => sendCommand('probe_down')}
+                            onMouseUp={() => sendCommand('probe_stop')}
+                            onTouchStart={() => sendCommand('probe_down')}
+                            onTouchEnd={() => sendCommand('probe_stop')}
+                            className="px-6 py-2 bg-slate-200 hover:bg-slate-300 text-slate-800 rounded-xl font-bold flex items-center justify-center gap-2 transition-all active:scale-95 border border-slate-300 shadow-sm"
+                        >
+                            <BiDownArrow className="text-lg" /> Probe Down
+                        </button>
+                    </div>
                     
                     <button
                         onClick={() => sendCommand('pin_toggle')}
                         className="px-6 py-3 bg-white hover:bg-emerald-500 border border-emerald-200/80 text-emerald-900 hover:text-white rounded-xl shadow-lg flex items-center gap-2 font-bold transition-all duration-150 active:scale-95"
                     >
-                        <BiPowerOff className="text-2xl" /> Toggle Switch
+                        <BiPowerOff className="text-2xl" /> Toggle Switch 1
+                    </button>
+
+                    <button
+                        onClick={() => sendCommand('pin_toggle_2')}
+                        className="px-6 py-3 bg-white hover:bg-emerald-500 border border-emerald-200/80 text-emerald-900 hover:text-white rounded-xl shadow-lg flex items-center gap-2 font-bold transition-all duration-150 active:scale-95"
+                    >
+                        <BiPowerOff className="text-2xl" /> Toggle Switch 2
                     </button>
 
                     <button
