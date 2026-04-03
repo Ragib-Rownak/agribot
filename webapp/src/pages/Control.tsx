@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BiJoystick, BiUpArrow, BiDownArrow, BiLeftArrow, BiRightArrow, BiStopCircle, BiTargetLock, BiPowerOff, BiEdit, BiDroplet, BiSlider } from 'react-icons/bi';
+import { BiJoystick, BiUpArrow, BiDownArrow, BiLeftArrow, BiRightArrow, BiStopCircle, BiPowerOff, BiEdit, BiDroplet, BiSlider } from 'react-icons/bi';
 import { database } from '../firebase';
 import { ref as dbRef, set } from 'firebase/database';
 
