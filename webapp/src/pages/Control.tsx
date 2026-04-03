@@ -9,6 +9,7 @@ export const Control: React.FC = () => {
     const [isEditingIP, setIsEditingIP] = useState<boolean>(!localStorage.getItem('agribot_main_ip'));
     const [servoAngle, setServoAngle] = useState<number>(90);
     const wsRef = useRef<WebSocket | null>(null);
+    const lastServoCmd = useRef<number>(0);
 
     useEffect(() => {
         if (!espIP) return;
@@ -186,8 +187,15 @@ export const Control: React.FC = () => {
                             onChange={(e) => {
                                 const val = parseInt(e.target.value);
                                 setServoAngle(val);
-                                sendCommand(`servo:${val}`);
+                                const now = Date.now();
+                                // Throttle WebSocket sends strictly to 10Hz (every 100ms) to ensure ESP32 WiFi doesn't back up
+                                if (now - lastServoCmd.current > 100) {
+                                    sendCommand(`servo:${val}`);
+                                    lastServoCmd.current = now;
+                                }
                             }}
+                            onMouseUp={(e) => sendCommand(`servo:${(e.target as HTMLInputElement).value}`)}
+                            onTouchEnd={(e) => sendCommand(`servo:${(e.target as HTMLInputElement).value}`)}
                             className="flex-grow h-2 bg-emerald-100 rounded-lg appearance-none cursor-pointer accent-emerald-500"
                         />
                         <span className="text-xs font-mono text-emerald-600 font-bold">R</span>
