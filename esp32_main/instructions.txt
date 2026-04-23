@@ -24,10 +24,16 @@ Open the Library Manager (**Sketch -> Include Library -> Manage Libraries...**) 
 5. **ESP32Servo** by Kevin Harrington (Required to use servo motors safely on ESP32 without timer conflicts)
 
 ## 4. Configure Your Credentials
-1. Open the `esp32_main.ino` file in the Arduino IDE. It should automatically open `config.h` in a tab next to it.
-2. Open `config.h`.
-3. Replace all the placeholder `"YOUR_..."` values with your actual network and Firebase details:
-   - `WIFI_SSID` & `WIFI_PASSWORD` for your home network.
+1. Open the `esp32_main.ino` file in the Arduino IDE. It should automatically open `config.h` and `wifi_credentials.h` in tabs next to it.
+
+### WiFi (shared with ESP32-CAM)
+2. Open `wifi_credentials.h`.
+3. Set `WIFI_SSID` and `WIFI_PASSWORD` to your home network.
+   **Note**: This same file is also used by the ESP32-CAM firmware. Change it here once and copy/symlink it to `esp32_cam/` (see `esp32_cam/instructions.txt`).
+
+### Firebase
+4. Open `config.h`.
+5. Replace the Firebase values if needed:
    - `FIREBASE_API_KEY` (From Firebase Console -> Project Settings -> General -> Web API Key)
    - `FIREBASE_DATABASE_URL` (From Firebase Console -> Realtime Database -> Link at the top, without trailing slash!)
    - `FIREBASE_USER_EMAIL` & `FIREBASE_USER_PASSWORD` (The single account you created in Firebase Authentication).

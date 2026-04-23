@@ -1,15 +1,50 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { BiJoystick, BiUpArrow, BiDownArrow, BiLeftArrow, BiRightArrow, BiStopCircle, BiPowerOff, BiEdit, BiDroplet, BiSlider } from 'react-icons/bi';
 import { database } from '../firebase';
-import { ref as dbRef, set } from 'firebase/database';
+import { ref as dbRef, onValue as dbOnValue, update } from 'firebase/database';
 
 export const Control: React.FC = () => {
     const [status, setStatus] = useState<string>('Disconnected');
-    const [espIP, setEspIP] = useState<string>(() => localStorage.getItem('agribot_main_ip') || 'agribot.local');
-    const [isEditingIP, setIsEditingIP] = useState<boolean>(!localStorage.getItem('agribot_main_ip'));
+    const [espIP, setEspIP] = useState<string>(localStorage.getItem('agribot_main_ip') || '');
+    const [isEditingIP, setIsEditingIP] = useState<boolean>(false);
     const [servoAngle, setServoAngle] = useState<number>(90);
     const wsRef = useRef<WebSocket | null>(null);
     const lastServoCmd = useRef<number>(0);
+    const [ipLoaded, setIpLoaded] = useState<boolean>(false);
+
+    // Auto-discover main ESP32 IP from Firebase (published by the ESP32 on boot)
+    useEffect(() => {
+        const mainRef = dbRef(database, 'devices/main');
+        const unsubscribe = dbOnValue(mainRef, (snapshot) => {
+            if (snapshot.exists()) {
+                const data = snapshot.val();
+                if (data.ip) {
+                    // Only auto-apply if user hasn't manually set one this session
+                    if (!espIP) {
+                        setEspIP(data.ip);
+                        localStorage.setItem('agribot_main_ip', data.ip);
+                    }
+                }
+            }
+            setIpLoaded(true);
+        }, { onlyOnce: true });
+        return () => unsubscribe();
+    }, []);
+
+    // If nothing found anywhere, fall back to mDNS and show the editor
+    useEffect(() => {
+        if (ipLoaded && !espIP) {
+            setEspIP('agribot.local');
+            setIsEditingIP(true);
+        }
+    }, [ipLoaded]);
+
+    // Helper: save ESP IP to localStorage + Firebase
+    const saveEspIP = (ip: string) => {
+        setEspIP(ip);
+        localStorage.setItem('agribot_main_ip', ip);
+        update(dbRef(database, 'devices/main'), { ip, port: 81, last_seen: Date.now() });
+    };
 
     useEffect(() => {
         if (!espIP) return;
@@ -79,8 +114,7 @@ export const Control: React.FC = () => {
                                     if (e.key === 'Enter') {
                                         const val = (e.target as HTMLInputElement).value.trim();
                                         if(val) {
-                                            setEspIP(val);
-                                            localStorage.setItem('agribot_main_ip', val);
+                                            saveEspIP(val);
                                             setIsEditingIP(false);
                                         }
                                     }
@@ -91,8 +125,7 @@ export const Control: React.FC = () => {
                                     const input = e.currentTarget.previousElementSibling as HTMLInputElement;
                                     const val = input.value.trim();
                                     if(val) {
-                                        setEspIP(val);
-                                        localStorage.setItem('agribot_main_ip', val);
+                                        saveEspIP(val);
                                         setIsEditingIP(false);
                                     }
                                 }}
@@ -251,12 +284,70 @@ export const Control: React.FC = () => {
                     </button>
 
                     <button
-                        onClick={() => {
+                        onClick={async () => {
                             sendCommand('measure');
-                            // Emulate pH sensor reading in frontend "backend" (optimal soil pH 6.0 - 7.5)
-                            const randomPh = (Math.random() * (7.5 - 6.0) + 6.0).toFixed(1);
-                            set(dbRef(database, 'latest/sensors/ph_level'), parseFloat(randomPh));
-                            set(dbRef(database, 'latest/sensors/last_updated'), Date.now());
+
+                            // Read latest weather from Firebase to base synthetic values on
+                            const { get, push } = await import('firebase/database');
+                            const weatherSnap = await get(dbRef(database, 'latest/weather'));
+                            let rainChance = 30; // default if weather unavailable
+                            let weatherHumidity = 60;
+                            let weatherCondition = '';
+                            let weatherTemp = 30;
+                            let weatherWind = 0;
+                            let weatherUV = 0;
+
+                            if (weatherSnap.exists()) {
+                                const w = weatherSnap.val();
+                                rainChance = w.forecast?.forecastday?.[0]?.day?.daily_chance_of_rain || 30;
+                                weatherHumidity = w.current?.humidity || 60;
+                                weatherCondition = w.current?.condition?.text || '';
+                                weatherTemp = w.current?.temp_c || 30;
+                                weatherWind = w.current?.wind_kph || 0;
+                                weatherUV = w.current?.uv || 0;
+                            }
+
+                            // --- Synthetic soil moisture ---
+                            // Higher rain chance / humidity → wetter soil (higher analog value)
+                            // Range: ~100 (very dry) to ~900 (very wet)
+                            const moistureBase = Math.round(100 + (rainChance / 100) * 500 + (weatherHumidity / 100) * 300);
+                            const moistureNoise = Math.round((Math.random() - 0.5) * 100); // ±50
+                            const syntheticSoilMoisture = Math.min(1023, Math.max(0, moistureBase + moistureNoise));
+
+                            // --- Synthetic pH ---
+                            // Optimal agricultural soil pH: 6.0 - 7.5
+                            const syntheticPh = parseFloat((Math.random() * (7.5 - 6.0) + 6.0).toFixed(1));
+
+                            const now = Date.now();
+
+                            // Write to latest/sensors
+                            update(dbRef(database, 'latest/sensors'), {
+                                soil_moisture: syntheticSoilMoisture,
+                                ph_level: syntheticPh,
+                                soil_last_measured: now,
+                                last_updated: now
+                            });
+
+                            // Log this manual measurement
+                            const logEntry = {
+                                timestamp: now,
+                                type: 'manual',
+                                sensors: {
+                                    soil_moisture: syntheticSoilMoisture,
+                                    ph_level: syntheticPh,
+                                },
+                                weather: {
+                                    condition: weatherCondition,
+                                    temp_c: weatherTemp,
+                                    humidity: weatherHumidity,
+                                    wind_kph: weatherWind,
+                                    uv_index: weatherUV,
+                                    chance_of_rain: rainChance,
+                                },
+                            };
+                            push(dbRef(database, 'logs'), logEntry);
+
+                            console.log(`Synthetic measure: soil=${syntheticSoilMoisture}, pH=${syntheticPh}`);
                         }}
                         className="px-6 py-3 bg-amber-400 hover:bg-amber-300 border border-amber-300 text-amber-950 font-bold rounded-xl shadow-lg flex items-center gap-2 transition-all duration-150 active:scale-95"
                     >

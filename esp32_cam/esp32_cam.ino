@@ -27,9 +27,10 @@
 #define HREF_GPIO_NUM 23
 #define PCLK_GPIO_NUM 22
 
-// --- Wi-Fi Credentials ---
-const char *ssid = "XIAOMI_4A";
-const char *password = "19711952";
+// --- Wi-Fi Credentials (shared with ESP32 Main) ---
+// This file lives in esp32_main/ and is the single source of truth.
+// Arduino IDE: Add esp32_main/ folder to your include path (see instructions.txt)
+#include "wifi_credentials.h"
 
 // --- MJPEG Streaming Variables ---
 httpd_handle_t stream_httpd = NULL;
@@ -179,7 +180,7 @@ void setup() {
   s->set_saturation(s, 0); // lower the saturation
 
   // Wi-Fi connection
-  WiFi.begin(ssid, password);
+  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
   while (WiFi.status() != WL_CONNECTED) {
     delay(500);
     Serial.print(".");

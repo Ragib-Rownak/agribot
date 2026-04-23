@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { database } from '../firebase';
-import { ref as dbRef, onValue as dbOnValue, set } from 'firebase/database';
+import { ref as dbRef, onValue as dbOnValue, set, update } from 'firebase/database';
 import { BiDroplet, BiSun, BiCloudRain, BiTachometer, BiCameraMovie, BiCheckCircle, BiXCircle, BiEdit, BiWifiOff } from 'react-icons/bi';
 import { WiHumidity } from 'react-icons/wi';
 
@@ -33,8 +33,44 @@ interface WeatherData {
 export const Dashboard: React.FC = () => {
     const [sensors, setSensors] = useState<SensorData | null>(null);
     const [weather, setWeather] = useState<WeatherData | null>(null);
-    const [camIP, setCamIP] = useState<string>(() => localStorage.getItem('agribot_cam_ip') || 'agricam.local');
-    const [isEditingIP, setIsEditingIP] = useState<boolean>(!localStorage.getItem('agribot_cam_ip'));
+    const [camIP, setCamIP] = useState<string>(localStorage.getItem('agribot_cam_ip') || '');
+    const [isEditingIP, setIsEditingIP] = useState<boolean>(false);
+    const [camIPLoaded, setCamIPLoaded] = useState<boolean>(false);
+
+    // Auto-discover camera IP from Firebase (written by a previous session or another device)
+    useEffect(() => {
+        const camRef = dbRef(database, 'devices/cam');
+        const unsubscribe = dbOnValue(camRef, (snapshot) => {
+            if (snapshot.exists()) {
+                const data = snapshot.val();
+                if (data.ip) {
+                    const firebaseIP = data.port ? `${data.ip}` : data.ip;
+                    // Only auto-apply if user hasn't manually set one this session
+                    if (!camIP) {
+                        setCamIP(firebaseIP);
+                        localStorage.setItem('agribot_cam_ip', firebaseIP);
+                    }
+                }
+            }
+            setCamIPLoaded(true);
+        }, { onlyOnce: true });
+        return () => unsubscribe();
+    }, []);
+
+    // Helper: save cam IP to localStorage + Firebase so all devices stay in sync
+    const saveCamIP = (ip: string) => {
+        setCamIP(ip);
+        localStorage.setItem('agribot_cam_ip', ip);
+        update(dbRef(database, 'devices/cam'), { ip, port: 81, last_seen: Date.now() });
+    };
+
+    // If nothing found in localStorage or Firebase, fall back to mDNS and show the editor
+    useEffect(() => {
+        if (camIPLoaded && !camIP) {
+            setCamIP('agricam.local');
+            setIsEditingIP(true);
+        }
+    }, [camIPLoaded]);
 
     useEffect(() => {
         const latestRef = dbRef(database, 'latest');
@@ -67,23 +103,78 @@ export const Dashboard: React.FC = () => {
         return () => unsubscribe();
     }, []);
 
-    // Fetch WeatherAPI directly from React
+    // Fetch WeatherAPI + generate synthetic sensor data + log everything
     useEffect(() => {
-        const fetchWeather = async () => {
+        const fetchWeatherAndSyntheticData = async () => {
             try {
                 const apiKey = import.meta.env.VITE_WEATHER_API_KEY;
-                // Fetch current and forecast for Rajshahi, BD. Fetching 1 day forecast for rain chance. Air Quality included.
+                // Fetch current and forecast for Rajshahi, BD. 1-day forecast for rain chance. AQI included.
                 const res = await fetch(`https://api.weatherapi.com/v1/forecast.json?key=${apiKey}&q=Rajshahi&days=1&aqi=yes&alerts=no`);
                 const data = await res.json();
 
                 if (data && data.current) {
-                    // Write the new weather data to Firebase RTDB so the logs and other clients can see it
+                    const now = Date.now();
+
+                    // Write weather data to Firebase RTDB
                     set(dbRef(database, 'latest/weather'), {
                         current: data.current,
                         forecast: data.forecast,
-                        last_updated: Date.now()
+                        last_updated: now
                     });
-                    console.log("WeatherAPI Data successfully fetched and synced to Firebase.");
+
+                    // --- Generate synthetic DHT sensor data ---
+                    // Simulate sensor readings from weather API with realistic sensor error
+                    const sensorError = () => (Math.random() - 0.5); // -0.5 to +0.5
+                    const syntheticTemp = parseFloat((data.current.temp_c + sensorError() * 3).toFixed(1)); // ±1.5°C
+                    const syntheticHumidity = Math.round(
+                        Math.min(100, Math.max(0, data.current.humidity + sensorError() * 10)) // ±5%
+                    );
+
+                    // Write synthetic sensor data to latest/sensors
+                    update(dbRef(database, 'latest/sensors'), {
+                        temperature: syntheticTemp,
+                        humidity: syntheticHumidity,
+                        last_updated: now
+                    });
+
+                    // --- Log everything to logs/ collection ---
+                    const rainChance = data.forecast?.forecastday?.[0]?.day?.daily_chance_of_rain || 0;
+                    const willItRain = data.forecast?.forecastday?.[0]?.day?.daily_will_it_rain === 1;
+                    const aqi = data.current.air_quality || {};
+
+                    const logEntry = {
+                        timestamp: now,
+                        type: 'periodic',
+                        sensors: {
+                            temperature: syntheticTemp,
+                            humidity: syntheticHumidity,
+                            // soil_moisture and ph_level are logged separately on manual "measure" press
+                        },
+                        weather: {
+                            condition: data.current.condition?.text || '',
+                            temp_c: data.current.temp_c,
+                            humidity: data.current.humidity,
+                            wind_kph: data.current.wind_kph,
+                            uv_index: data.current.uv,
+                            chance_of_rain: rainChance,
+                            will_it_rain: willItRain,
+                        },
+                        air_quality: {
+                            us_epa_index: aqi['us-epa-index'] || 0,
+                            co: aqi.co || 0,
+                            no2: aqi.no2 || 0,
+                            o3: aqi.o3 || 0,
+                            so2: aqi.so2 || 0,
+                            pm2_5: aqi.pm2_5 || 0,
+                            pm10: aqi.pm10 || 0,
+                        },
+                    };
+
+                    // Push a new log entry (auto-generated key)
+                    const { push } = await import('firebase/database');
+                    push(dbRef(database, 'logs'), logEntry);
+
+                    console.log("Weather fetched, synthetic sensors generated, and log entry created.");
                 }
             } catch (err) {
                 console.error("Failed to fetch WeatherAPI data:", err);
@@ -91,10 +182,10 @@ export const Dashboard: React.FC = () => {
         };
 
         // Fetch immediately on mount
-        fetchWeather();
+        fetchWeatherAndSyntheticData();
 
-        // Then poll every 30 minutes (1800000 ms) while the dashboard is open
-        const weatherInterval = setInterval(fetchWeather, 1800000);
+        // Then poll every 10 minutes (600000 ms)
+        const weatherInterval = setInterval(fetchWeatherAndSyntheticData, 600000);
 
         return () => clearInterval(weatherInterval);
     }, []);
@@ -292,8 +383,7 @@ export const Dashboard: React.FC = () => {
                                                 if (e.key === 'Enter') {
                                                     const val = (e.target as HTMLInputElement).value.trim();
                                                     if(val) {
-                                                        setCamIP(val);
-                                                        localStorage.setItem('agribot_cam_ip', val);
+                                                        saveCamIP(val);
                                                         setIsEditingIP(false);
                                                     }
                                                 }
@@ -304,8 +394,7 @@ export const Dashboard: React.FC = () => {
                                                 const input = e.currentTarget.previousElementSibling as HTMLInputElement;
                                                 const val = input.value.trim();
                                                 if(val) {
-                                                    setCamIP(val);
-                                                    localStorage.setItem('agribot_cam_ip', val);
+                                                    saveCamIP(val);
                                                     setIsEditingIP(false);
                                                 }
                                             }}

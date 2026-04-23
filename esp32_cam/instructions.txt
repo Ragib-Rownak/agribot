@@ -11,25 +11,42 @@ Because the standard AI Thinker ESP32-CAM board **does not** have a built-in USB
 4.  Connect **RX** on FTDI to **U0T** (Transmit) on ESP32-CAM.
 5.  **CRITICAL FOR UPLOAD**: Connect **GPIO 0 to GND** with a jumper wire. This tells the ESP32-CAM to boot into "Download Mode".
 
-## 2. Configure Your Credentials
-Open `esp32_cam.ino` in the Arduino IDE and modify these lines near the top:
-```cpp
-const char* ssid = "YOUR_WIFI_SSID";
-const char* password = "YOUR_WIFI_PASSWORD";
-```
-*Note: Make sure your ESP32-CAM and your Web Application are running on the exact same Wi-Fi network, as the video is streamed locally over port 81 for ultra-low latency.*
+## 2. Configure WiFi Credentials (IMPORTANT!)
+WiFi credentials are stored in a SINGLE shared file used by both ESP32 boards:
 
-## 3. Arduino IDE Setup
+    esp32_main/wifi_credentials.h
+
+Open `esp32_main/wifi_credentials.h` and set:
+  - `WIFI_SSID` — your WiFi network name
+  - `WIFI_PASSWORD` — your WiFi password
+
+**Do NOT edit WiFi settings anywhere else** — this one file controls WiFi for both boards.
+
+## 3. Copy the Shared Header (ONE-TIME SETUP)
+Because the Arduino IDE only looks for header files inside the sketch folder (the folder containing the .ino file), you need to **copy** `wifi_credentials.h` into this `esp32_cam/` folder:
+
+    cp  esp32_main/wifi_credentials.h  esp32_cam/wifi_credentials.h
+
+**IMPORTANT**: Every time you change your WiFi credentials in `esp32_main/wifi_credentials.h`, you must copy the file again to `esp32_cam/` before flashing the CAM.
+
+Alternatively, you can create a **symlink** (Linux/Mac) so the file always stays in sync:
+
+    cd esp32_cam
+    ln -sf ../esp32_main/wifi_credentials.h wifi_credentials.h
+
+(On Windows, use `mklink wifi_credentials.h ..\esp32_main\wifi_credentials.h`)
+
+## 4. Arduino IDE Setup
 1.  Open **Tools -> Board -> ESP32 Arduino** and select **"AI Thinker ESP32-CAM"**.
 2.  Select the **Port** your FTDI programmer is on.
 3.  **Library Requirement**: You do **NOT** need any extra libraries for this script! It only uses `WiFi.h` and the built-in `esp_camera.h` which are included with the ESP32 Board Package.
 
-## 4. Compile and Upload
+## 5. Compile and Upload
 1.  Press the physical **RST (Reset)** button on the ESP32-CAM board (located on the bottom) so it enters Download Mode.
 2.  Click **Upload** in the Arduino IDE.
 3.  Wait for the upload to complete ("Hard resetting via RTS pin" or similar success message).
 
-## 5. View the Stream!
+## 6. View the Stream!
 1.  **REMOVE** the jumper wire connecting GPIO 0 to GND.
 2.  Press the **RST** button again to run your new code.
 3.  Open the **Serial Monitor** at **115200 baud** to see the IP Address it connects to.

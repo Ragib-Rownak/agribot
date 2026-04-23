@@ -1,9 +1,8 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
-// --- WiFi Credentials ---
-#define WIFI_SSID "XIAOMI_4A"
-#define WIFI_PASSWORD "19711952"
+// --- WiFi Credentials (shared with ESP32-CAM) ---
+#include "wifi_credentials.h"
 
 // --- Firebase Configuration ---
 // Get these from your Firebase Project Settings -> Web App
@@ -16,6 +15,9 @@
 // The Email/Password you created in Firebase Authentication
 #define FIREBASE_USER_EMAIL "agribot404@gmail.com"
 #define FIREBASE_USER_PASSWORD "agribot404,."
+
+//----------wifi status pin------------
+#define LED 2
 
 // --- Sensor Pins ---
 #define DHTPIN 4
@@ -36,10 +38,20 @@
 #define ENB 33 // PWM Speed Control
 
 // --- Extra Peripherals ---
-// Servo Motor Pin
-#define SERVO_PIN 15
+// Servo Motor Pin (Camera Pan)
+// (Moved from GPIO 15 to 21 because 15 is a strapping pin)
+#define SERVO_PIN 21
 
-// Generic Toggle/Relay Pin (On/Off)
+// Generic Toggle/Relay Pins (On/Off)
 #define TOGGLE_PIN 16
+#define TOGGLE_PIN_2 22
+
+// --- Soil Sensor Probe Motor (Half L298N) ---
+// Note: If you don't want to waste a GPIO for EN, you can
+// connect the L298N EN pin to the 5V jumper block and ignore PROBE_EN.
+#define PROBE_IN1 17
+// (Moved from GPIO 5 to 19 because 5 is a strapping pin)
+#define PROBE_IN2 19
+#define PROBE_EN 18 // PWM Speed Control
 
 #endif
